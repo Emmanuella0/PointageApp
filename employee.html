@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <title>Pointage employé</title>
+</head>
+<body>
+
+<h2>Pointage</h2>
+
+<p id="info"></p>
+
+<input
+  type="text"
+  id="firstName"
+  placeholder="Prénom"
+/>
+<br><br>
+<input
+  type="text"
+  id="lastName"
+  placeholder="Nom"
+/>
+<br><br>
+
+<button onclick="checkIn()">Valider le pointage</button>
+
+<p id="status"></p>
+
+<script>
+/* =========================
+   CONFIGURATION SUPABASE
+   ========================= */
+
+const SUPABASE_URL = "https://mrtoykngkgywexhcxnhv.supabase.co";
+const SUPABASE_KEY = "sb_publishable_-0ggHOiUfbIfpGzW-Q9U8A_-WXbYWjd";
+
+/* =========================
+   LECTURE DU QR CODE
+   ========================= */
+
+const params = new URLSearchParams(window.location.search);
+const qrParam = params.get("qr");
+
+const info = document.getElementById("info");
+const status = document.getElementById("status");
+
+if (!qrParam) {
+  info.textContent = "❌ QR code invalide.";
+  throw new Error("QR manquant");
+}
+
+const [location_id, qr_id] = qrParam.split("|");
+
+info.textContent = "📍 Lieu détecté, veuillez vous identifier.";
+
+/* =========================
+   FONCTION DE POINTAGE
+   ========================= */
+
+async function checkIn() {
+  status.textContent = "";
+
+  const firstName = document.getElementById("firstName").value.trim();
+  const lastName = document.getElementById("lastName").value.trim();
+
+  if (!firstName || !lastName) {
+    status.textContent = "❌ Nom et prénom obligatoires.";
+    return;
+  }
+
+  if (!navigator.geolocation) {
+    status.textContent = "❌ Géolocalisation non supportée.";
+    return;
+  }
+
+  status.textContent = "📡 Récupération de la position...";
+
+  navigator.geolocation.getCurrentPosition(
+    async (position) => {
+      try {
+        const latitude = position.coords.latitude;
+        const longitude = position.coords.longitude;
+
+        /* =========================
+           ENREGISTRER LE POINTAGE
+           ========================= */
+
+        const res = await fetch(
+          `${SUPABASE_URL}/rest/v1/checkins`,
+          {
+            method: "POST",
+            headers: {
+              "apikey": SUPABASE_KEY,
+              "Authorization": `Bearer ${SUPABASE_KEY}`,
+              "Content-Type": "application/json"
+            },
+            body: JSON.stringify({
+              qr_id: qr_id,
+              first_name: firstName,
+              last_name: lastName,
+              latitude: latitude,
+              longitude: longitude
+            })
+          }
+        );
+
+        if (!res.ok) {
+          throw new Error("Erreur enregistrement pointage");
+        }
+
+        status.textContent = "✅ Pointage enregistré avec succès.";
+
+      } catch (error) {
+        console.error(error);
+        status.textContent = "❌ Erreur lors du pointage.";
+      }
+    },
+    () => {
+      status.textContent = "❌ Autorisation GPS refusée.";
+    }
+  );
+}
+</script>
+
+</body>
+</html>
